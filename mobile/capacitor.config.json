@@ -1,0 +1,13 @@
+{
+  "appId": "com.gzfieldone.app",
+  "appName": "GZFieldOne",
+  "webDir": "www",
+  "server": {
+    "url": "https://bcfieldone.goshasmart.com",
+    "cleartext": false,
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
