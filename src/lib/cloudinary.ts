@@ -31,11 +31,20 @@ export async function uploadToCloudinary(
   file: File,
   folder = "marketing_crm"
 ): Promise<CloudinaryUploadResult> {
-  const cloudName   = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-  const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+  // Prefer build-time values; otherwise fetch from the server at runtime
+  let cloudName    = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  let uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
 
   if (!cloudName || !uploadPreset) {
-    throw new Error("Cloudinary is not configured. Add NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME and NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET to .env");
+    try {
+      const cfg = await fetch("/api/cloudinary-config", { cache: "no-store" }).then((r) => r.json());
+      cloudName    = cloudName    || cfg.cloudName;
+      uploadPreset = uploadPreset || cfg.uploadPreset;
+    } catch { /* handled below */ }
+  }
+
+  if (!cloudName || !uploadPreset) {
+    throw new Error("Photo upload is not set up yet. Please contact the admin.");
   }
 
   const upload = await compressImage(file);
