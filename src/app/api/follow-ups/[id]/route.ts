@@ -13,7 +13,7 @@ const updateSchema = z.object({
   contactMethod: z.string().optional().nullable(),
   purpose: z.string().optional().nullable(),
   completionNote: z.string().optional().nullable(),
-  liveLocation: z.string().url().max(500).optional().nullable(),
+  liveLocation: z.string().url().max(500).optional().nullable().or(z.literal("")),
 });
 
 type Params = { params: Promise<{ id: string }> };
@@ -46,8 +46,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     // If marking complete, set completedAt
     if (parsed.data.status === FollowUpStatus.COMPLETED) {
-      if (!parsed.data.liveLocation?.trim())
-        return NextResponse.json({ error: "Live location is required to complete a follow-up" }, { status: 400 });
       updateData.completedAt = new Date();
     }
 
@@ -55,10 +53,19 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       where: { id },
       data: updateData,
       include: {
-        lead: { select: { id: true, name: true, email: true, company: true, phone: true, status: true } },
+        lead: { select: { id: true, name: true, email: true, company: true, phone: true, status: true, locationLink: true } },
         assignedTo: { select: { id: true, name: true } },
       },
     });
+
+    // Remember the latest live location on the customer so future follow-ups can navigate to it
+    if (parsed.data.liveLocation?.trim()) {
+      await prisma.lead.update({
+        where: { id: existing.leadId },
+        data:  { locationLink: parsed.data.liveLocation.trim() },
+      });
+      followUp.lead.locationLink = parsed.data.liveLocation.trim();
+    }
 
     // Lead status is derived from its follow-ups — resync after any status change
     if (parsed.data.status) {

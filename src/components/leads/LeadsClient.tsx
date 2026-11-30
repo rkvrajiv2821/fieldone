@@ -25,6 +25,7 @@ type Lead = {
   managerPhoto?: string | null;
   companyImage?: string | null;
   address?: string | null;
+  locationLink?: string | null;
   isBlocked?: boolean;
   assignedTo: { id: string; name: string; email: string };
   createdAt: Date;
@@ -258,8 +259,12 @@ export function LeadsClient({ currentUser, managers }: { currentUser: User; mana
                     <td className="hide-tablet">
                       {lead.address
                         ? <span className="text-xs text-gray-500 line-clamp-1">{lead.address}</span>
-                        : <span className="text-gray-300">—</span>
+                        : !lead.locationLink && <span className="text-gray-300">—</span>
                       }
+                      {lead.locationLink && (
+                        <a href={lead.locationLink} target="_blank" rel="noopener noreferrer"
+                          className="block text-xs font-medium text-blue-600 hover:underline">Navigate</a>
+                      )}
                     </td>
                     <td className="hide-tablet">
                       {lead.source ? (

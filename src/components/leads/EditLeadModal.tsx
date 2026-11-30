@@ -7,11 +7,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   X, Loader2, Mail, Phone,
   Building2, FileText,
-  MapPin,
+  MapPin, LocateFixed,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Role } from "@prisma/client";
 import { updateLeadSchema, type UpdateLeadInput } from "@/lib/validations";
+import { getLiveLocationLink } from "@/lib/location";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { DuplicateConfirmDialog, type DuplicateMatch } from "./DuplicateConfirmDialog";
@@ -25,6 +26,7 @@ export function EditLeadModal({ lead, managers, currentUser, onClose, onUpdated 
   onUpdated: () => void;
 }) {
   const [isLoading, setIsLoading] = useState(false);
+  const [locLoading, setLocLoading] = useState(false);
   const [mounted, setMounted]     = useState(false);
   const [staffTypes, setStaffTypes] = useState<{ id: string; name: string }[]>([]);
   const [sources, setSources] = useState<{ id: string; name: string }[]>([]);
@@ -64,6 +66,7 @@ export function EditLeadModal({ lead, managers, currentUser, onClose, onUpdated 
         gstNumber:     lead.gstNumber    || "",
         companyImage:  lead.companyImage || "",
         address:       lead.address      || "",
+        locationLink:  lead.locationLink || "",
       },
     });
 
@@ -118,6 +121,24 @@ export function EditLeadModal({ lead, managers, currentUser, onClose, onUpdated 
   const phoneField        = register("phone");
   const managerPhoneField = register("managerPhone");
   const whatsappField     = register("whatsappNumber");
+
+  const handleUseCurrentLocation = async () => {
+    setLocLoading(true);
+    const link = await getLiveLocationLink();
+    setLocLoading(false);
+    if (!link) {
+      toast.info("Could not get live location. Allow location access and try again.");
+      return;
+    }
+    setValue("locationLink", link, { shouldDirty: true });
+    toast.success("Live location updated. Tap Save Changes.");
+  };
+
+  // Show which field blocks saving (errors may be scrolled out of view)
+  const onInvalid = (errs: any) => {
+    const first = Object.values(errs)[0] as any;
+    toast.error(first?.message || "Please fix the highlighted fields");
+  };
 
   const saveCustomer = async (data: UpdateLeadInput, confirmDuplicate: boolean) => {
     try {
@@ -177,7 +198,7 @@ export function EditLeadModal({ lead, managers, currentUser, onClose, onUpdated 
         </div>
 
         <div style={{ overflowY: "auto", flex: 1 }}>
-          <form onSubmit={handleSubmit(onSubmit)} className="px-6 py-5 space-y-4">
+          <form id="edit-customer-form" onSubmit={handleSubmit(onSubmit, onInvalid)} className="px-6 py-5 space-y-4">
 
             {/* ── Status (read-only — set automatically by follow-up activity) ── */}
             <div className="flex items-center justify-between p-3 bg-gray-50 border border-gray-100 rounded-xl">
@@ -330,13 +351,27 @@ export function EditLeadModal({ lead, managers, currentUser, onClose, onUpdated 
 
             {/* Address */}
             <div>
-              <label className="form-label">Address / Location</label>
+              <div className="flex items-center justify-between">
+                <label className="form-label">Address / Location</label>
+                <button type="button" onClick={handleUseCurrentLocation} disabled={locLoading}
+                  className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-60 mb-1.5">
+                  {locLoading
+                    ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Locating...</>
+                    : <><LocateFixed className="w-3.5 h-3.5" /> Use current location</>}
+                </button>
+              </div>
               <div className="relative">
                 <MapPin className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
                 <textarea {...register("address")} rows={2}
                   placeholder="Full address or location..."
                   className="form-input pl-10 resize-none" />
               </div>
+              {watch("locationLink") && (
+                <a href={watch("locationLink")} target="_blank" rel="noopener noreferrer"
+                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline">
+                  <MapPin className="w-3.5 h-3.5" /> Live location saved - view on map
+                </a>
+              )}
             </div>
 
             {/* Notes */}
@@ -348,18 +383,18 @@ export function EditLeadModal({ lead, managers, currentUser, onClose, onUpdated 
               </div>
             </div>
 
-            {/* Footer */}
-            <div className="flex gap-3 pt-2">
-              <button type="button" onClick={onClose}
-                className="flex-1 py-2.5 text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
-                Cancel
-              </button>
-              <button type="submit" disabled={isLoading}
-                className="flex-1 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-60 flex items-center justify-center gap-2">
-                {isLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</> : "Save Changes"}
-              </button>
-            </div>
           </form>
+        </div>
+        {/* Sticky footer: always visible, even on small screens */}
+        <div style={{ flexShrink: 0, borderTop: "1px solid #f3f4f6", padding: "0.75rem 1.5rem", background: "#fff", borderRadius: "0 0 1rem 1rem" }} className="flex gap-3">
+          <button type="button" onClick={onClose}
+            className="flex-1 py-2.5 text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+            Cancel
+          </button>
+          <button type="submit" form="edit-customer-form" disabled={isLoading}
+            className="flex-1 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-60 flex items-center justify-center gap-2">
+            {isLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</> : "Save Changes"}
+          </button>
         </div>
       </div>
     </div>,

@@ -90,6 +90,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       ...(rest.managerPhone !== undefined && { managerPhone: rest.managerPhone || null }),
       ...(rest.staffType    !== undefined && { staffType:    rest.staffType    || null }),
       ...(rest.gstNumber    !== undefined && { gstNumber:    rest.gstNumber    || null }),
+      ...(rest.locationLink !== undefined && { locationLink: rest.locationLink || null }),
     };
 
     const lead = await prisma.lead.update({

@@ -62,6 +62,7 @@ export const createLeadSchema = z.object({
   gstNumber:    z.string().trim().max(50, "GST number too long").optional().or(z.literal("")),
   companyImage: z.string().optional().or(z.literal("")),
   address:      z.string().optional().or(z.literal("")),
+  locationLink: z.string().max(500).optional().or(z.literal("")),
 });
 export type CreateLeadInput = z.infer<typeof createLeadSchema>;
 

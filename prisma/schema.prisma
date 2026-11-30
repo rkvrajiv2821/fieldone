@@ -125,6 +125,7 @@ model Lead {
   // Company info
   companyImage String? @map("company_image")
   address      String? @db.Text
+  locationLink String? @map("location_link") @db.Text // live GPS Google Maps link, reused for future follow-ups
 
   // Assignment
   assignedToId String @map("assigned_to_id")

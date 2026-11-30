@@ -31,8 +31,9 @@ export function ImageUpload({
       setError("Only image files allowed");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Max file size is 5MB");
+    // Photos are compressed before upload, so only reject truly huge files
+    if (file.size > 25 * 1024 * 1024) {
+      setError("Photo is too large (max 25MB)");
       return;
     }
 
@@ -112,7 +113,13 @@ export function ImageUpload({
       )}
 
       {/* Error */}
-      {error && <p className="text-xs text-red-500 text-center max-w-[100px]">{error}</p>}
+      {error && (
+        <div className="text-center max-w-[160px]">
+          <p className="text-xs text-red-500">{error}</p>
+          <button type="button" onClick={() => inputRef.current?.click()}
+            className="text-xs text-blue-600 hover:underline mt-0.5">Try again</button>
+        </div>
+      )}
 
       {/* Hidden input */}
       <input

@@ -41,6 +41,32 @@ function getPresetDates(preset: string): { start: string; end: string } {
   return { start: from.toISOString().split("T")[0], end };
 }
 
+const fmtDT = (v: any) => (v ? new Date(v).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "");
+const fmtD  = (v: any) => (v ? new Date(v).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "");
+
+type Col = { key: string; label: string; fmt?: (v: any) => string; link?: boolean };
+const DETAIL_COLS: Record<string, Col[]> = {
+  detailed_followups: [
+    { key: "customer", label: "Customer" }, { key: "company", label: "Company" },
+    { key: "phone", label: "Phone" }, { key: "manager", label: "Manager" },
+    { key: "purpose", label: "Purpose" }, { key: "contactMethod", label: "Method" },
+    { key: "priority", label: "Priority" }, { key: "status", label: "Status" },
+    { key: "scheduledAt", label: "Scheduled", fmt: fmtDT }, { key: "completedAt", label: "Completed", fmt: fmtDT },
+    { key: "notes", label: "Notes" }, { key: "completionNote", label: "Completion Note" },
+    { key: "liveLocation", label: "Location", link: true },
+  ],
+  detailed_customers: [
+    { key: "name", label: "Owner" }, { key: "company", label: "Company" },
+    { key: "phone", label: "Phone" }, { key: "whatsapp", label: "WhatsApp" }, { key: "email", label: "Email" },
+    { key: "staffName", label: "Staff Name" }, { key: "staffPhone", label: "Staff Phone" }, { key: "staffType", label: "Staff Type" },
+    { key: "gstNumber", label: "GST" }, { key: "source", label: "Source" }, { key: "status", label: "Status" },
+    { key: "manager", label: "Manager" }, { key: "address", label: "Address" },
+    { key: "locationLink", label: "Location", link: true }, { key: "followUps", label: "Follow-ups" },
+    { key: "notes", label: "Notes" }, { key: "createdAt", label: "Created", fmt: fmtD },
+  ],
+};
+const cellText = (c: Col, row: any) => (c.fmt ? c.fmt(row[c.key]) : String(row[c.key] ?? ""));
+
 function StatCard({ label, value, icon: Icon, color, border, sub }: any) {
   return (
     <div className={cn("crm-card border", border)}>
@@ -62,11 +88,13 @@ export function ReportsClient({ currentUser, managers }: { currentUser: CurrentU
   const isSuper = currentUser.role === Role.SUPER_ADMIN;
 
   // Filters
-  const [reportType,    setReportType]    = useState<"summary" | "manager_comparison">("summary");
+  const [reportType,    setReportType]    = useState<"summary" | "manager_comparison" | "detailed_followups" | "detailed_customers">("summary");
   const [managerId,     setManagerId]     = useState(isSuper ? "" : currentUser.id);
   const [datePreset,    setDatePreset]    = useState("30d");
   const [customStart,   setCustomStart]   = useState("");
   const [customEnd,     setCustomEnd]     = useState("");
+
+  const isDetailed = reportType === "detailed_followups" || reportType === "detailed_customers";
 
   const getDateRange = () => {
     if (datePreset === "custom") return { startDate: customStart, endDate: customEnd };
@@ -103,6 +131,23 @@ export function ReportsClient({ currentUser, managers }: { currentUser: CurrentU
     try {
       const { default: jsPDF } = await import("jspdf");
       const { default: autoTable } = await import("jspdf-autotable");
+
+      if (isDetailed && data?.rows) {
+        const cols = DETAIL_COLS[reportType];
+        const pdf  = new jsPDF({ orientation: "landscape" });
+        pdf.setFontSize(16);
+        pdf.text(reportType === "detailed_followups" ? "GZFieldOne - Follow-up Details" : "GZFieldOne - Customer Details", 14, 15);
+        autoTable(pdf, {
+          startY: 22,
+          head: [cols.map((c) => c.label)],
+          body: data.rows.map((r: any) => cols.map((c) => cellText(c, r))),
+          styles: { fontSize: 6, cellPadding: 1 },
+          headStyles: { fillColor: [30, 64, 175] },
+        });
+        pdf.save(`${reportType}-${new Date().toISOString().split("T")[0]}.pdf`);
+        toast.success("PDF exported successfully!");
+        return;
+      }
 
       const doc = new jsPDF();
       const s   = data?.stats || {};
@@ -178,6 +223,15 @@ export function ReportsClient({ currentUser, managers }: { currentUser: CurrentU
       const s   = data?.stats || {};
       const wb  = utils.book_new();
 
+      if (isDetailed && data?.rows) {
+        const cols = DETAIL_COLS[reportType];
+        const sheet = [cols.map((c) => c.label), ...data.rows.map((r: any) => cols.map((c) => cellText(c, r)))];
+        utils.book_append_sheet(wb, utils.aoa_to_sheet(sheet), reportType === "detailed_followups" ? "Follow-ups" : "Customers");
+        writeFile(wb, `${reportType}-${new Date().toISOString().split("T")[0]}.xlsx`);
+        toast.success("Excel exported successfully!");
+        return;
+      }
+
       // Summary sheet
       const summaryData = [
         ["GZFieldOne Report"],
@@ -252,22 +306,25 @@ export function ReportsClient({ currentUser, managers }: { currentUser: CurrentU
           <Filter className="w-4 h-4 text-gray-400 shrink-0" />
 
           {/* Report type */}
-          {isSuper && (
-            <div className="flex items-center bg-gray-100 p-1 rounded-lg">
-              {(["summary", "manager_comparison"] as const).map((t) => (
-                <button key={t} onClick={() => setReportType(t)}
-                  className={cn(
-                    "px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
-                    reportType === t ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
-                  )}>
-                  {t === "summary" ? "Summary" : "Manager Comparison"}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="flex items-center bg-gray-100 p-1 rounded-lg flex-wrap">
+            {([
+              ["summary", "Summary"],
+              ...(isSuper ? [["manager_comparison", "Manager Comparison"]] : []),
+              ["detailed_followups", "Follow-up Details"],
+              ["detailed_customers", "Customer Details"],
+            ] as [typeof reportType, string][]).map(([t, label]) => (
+              <button key={t} onClick={() => { setData(null); setReportType(t); }}
+                className={cn(
+                  "px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                  reportType === t ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
+                )}>
+                {label}
+              </button>
+            ))}
+          </div>
 
           {/* Manager filter */}
-          {isSuper && reportType === "summary" && (
+          {isSuper && (reportType === "summary" || isDetailed) && (
             <select value={managerId} onChange={(e) => setManagerId(e.target.value)}
               className="px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
               <option value="">All Managers</option>
@@ -306,6 +363,44 @@ export function ReportsClient({ currentUser, managers }: { currentUser: CurrentU
         </div>
       ) : !data ? null : (
         <>
+          {/* ── Detailed views ── */}
+          {isDetailed && (
+            <div className="crm-card p-0 overflow-hidden">
+              <div className="px-4 py-3 border-b border-gray-100 text-sm text-gray-600">
+                <strong>{data.rows?.length || 0}</strong> records
+              </div>
+              <div className="overflow-x-auto max-h-[70vh]">
+                <table className="w-full text-xs">
+                  <thead className="bg-gray-50 sticky top-0">
+                    <tr>
+                      {DETAIL_COLS[reportType].map((c) => (
+                        <th key={c.key} className="text-left font-semibold text-gray-600 px-3 py-2 whitespace-nowrap">{c.label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(data.rows || []).map((r: any, i: number) => (
+                      <tr key={i} className="border-t border-gray-100 hover:bg-gray-50">
+                        {DETAIL_COLS[reportType].map((c) => (
+                          <td key={c.key} className="px-3 py-2 text-gray-700 align-top max-w-[220px]">
+                            {c.link
+                              ? (r[c.key]
+                                  ? <a href={r[c.key]} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline whitespace-nowrap">View map</a>
+                                  : "")
+                              : <span className="line-clamp-2 break-words">{cellText(c, r)}</span>}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                    {!data.rows?.length && (
+                      <tr><td colSpan={DETAIL_COLS[reportType].length} className="px-3 py-8 text-center text-gray-400">No records for this period</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {/* ── Summary view ── */}
           {reportType === "summary" && (
             <>

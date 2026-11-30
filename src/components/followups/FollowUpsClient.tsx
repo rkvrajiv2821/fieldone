@@ -23,7 +23,7 @@ type FollowUp = {
   completedAt?: Date | null;
   completionNote?: string | null;
   liveLocation?: string | null;
-  lead: { id: string; name: string; email?: string | null; company?: string | null; phone: string; status: string };
+  lead: { id: string; name: string; email?: string | null; company?: string | null; phone: string; status: string; locationLink?: string | null };
   assignedTo: { id: string; name: string };
 };
 

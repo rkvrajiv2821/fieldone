@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { Role } from "@prisma/client";
 import { createLeadSchema, type CreateLeadInput } from "@/lib/validations";
 import { cn, getMinDatetimeLocal, restrictToDigits } from "@/lib/utils";
+import { getLiveLocationLink } from "@/lib/location";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { DuplicateConfirmDialog, type DuplicateMatch } from "./DuplicateConfirmDialog";
@@ -139,6 +140,7 @@ export function CreateLeadModal({ managers, currentUser, onClose, onCreated }: {
         managerPhoto: "",
         companyImage: "",
         address:      "",
+        locationLink: "",
       },
     });
 
@@ -157,40 +159,29 @@ export function CreateLeadModal({ managers, currentUser, onClose, onCreated }: {
   const managerPhoneField = register("managerPhone");
   const whatsappField     = register("whatsappNumber");
 
-  const handleUseCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      toast.error("Geolocation is not supported by your browser");
+  const handleUseCurrentLocation = async () => {
+    setLocLoading(true);
+    const link = await getLiveLocationLink();
+    if (!link) {
+      setLocLoading(false);
+      toast.info("Could not get live location. Allow location access, or type the address.");
       return;
     }
-
-    setLocLoading(true);
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          const { latitude, longitude } = position.coords;
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=en`
-          );
-          if (!res.ok) throw new Error("Failed to resolve address");
-          const data = await res.json();
-          setValue("address", data.display_name || `${latitude}, ${longitude}`, { shouldValidate: true });
-          toast.success("Location added");
-        } catch {
-          toast.error("Could not resolve address for your location");
-        } finally {
-          setLocLoading(false);
-        }
-      },
-      (error) => {
-        setLocLoading(false);
-        const message =
-          error.code === error.PERMISSION_DENIED
-            ? "Location permission denied"
-            : "Could not get your current location";
-        toast.error(message);
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+    // Always keep the live map link (used for future follow-ups)
+    setValue("locationLink", link);
+    // Best-effort readable address; failure is silent since the link is already saved
+    try {
+      const [lat, lng] = link.split("q=")[1].split(",");
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=en`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.display_name) setValue("address", data.display_name, { shouldValidate: true });
+      }
+    } catch { /* ignore */ }
+    setLocLoading(false);
+    toast.success("Live location added");
   };
 
   const createCustomer = async (data: CreateLeadInput, confirmDuplicate: boolean) => {
@@ -450,6 +441,12 @@ export function CreateLeadModal({ managers, currentUser, onClose, onCreated }: {
                   placeholder="Full address or location..."
                   className="form-input pl-10 resize-none" />
               </div>
+              {watch("locationLink") && (
+                <a href={watch("locationLink")} target="_blank" rel="noopener noreferrer"
+                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline">
+                  <MapPin className="w-3.5 h-3.5" /> Live location saved - view on map
+                </a>
+              )}
             </div>
 
             {/* Notes */}

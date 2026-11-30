@@ -1,5 +1,6 @@
 "use client";
 
+import { getLiveLocationLink } from "@/lib/location";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -20,7 +21,7 @@ type FollowUp = {
   completedAt?: Date | null;
   completionNote?: string | null;
   liveLocation?: string | null;
-  lead: { id: string; name: string; email?: string | null; company?: string | null; phone: string };
+  lead: { id: string; name: string; email?: string | null; company?: string | null; phone: string; locationLink?: string | null };
   assignedTo: { id: string; name: string };
 };
 
@@ -47,38 +48,18 @@ export function FollowUpCard({ followUp, isSuperAdmin, onStatusChange, onEdit, o
   const [completionNote, setCompletionNote] = useState("");
   const [liveLocation, setLiveLocation] = useState("");
   const [locLoading, setLocLoading] = useState(false);
-  const [locError, setLocError] = useState("");
 
-  const captureLocation = () => {
-    if (!navigator.geolocation) {
-      setLocError("Geolocation is not supported by this browser");
-      return;
-    }
+  const captureLocation = async () => {
     setLocLoading(true);
-    setLocError("");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        setLiveLocation(`https://www.google.com/maps?q=${latitude},${longitude}`);
-        setLocLoading(false);
-      },
-      (err) => {
-        setLiveLocation("");
-        setLocLoading(false);
-        setLocError(
-          err.code === err.PERMISSION_DENIED
-            ? "Location permission denied. Allow location access and retry."
-            : "Could not get your location. Please retry."
-        );
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
+    const link = await getLiveLocationLink();
+    setLiveLocation(link || "");
+    setLocLoading(false);
   };
 
   const openComplete = () => {
     setLiveLocation("");
     setShowComplete(true);
-    captureLocation();
+    captureLocation(); // best effort — never blocks completion
   };
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const priority = priorityConfig[followUp.priority];
@@ -167,6 +148,14 @@ export function FollowUpCard({ followUp, isSuperAdmin, onStatusChange, onEdit, o
               </p>
             )}
 
+            {/* Customer's last known live location (for next visit) */}
+            {followUp.lead.locationLink && !followUp.liveLocation && (
+              <a href={followUp.lead.locationLink} target="_blank" rel="noopener noreferrer"
+                className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 hover:underline">
+                <MapPin className="w-3.5 h-3.5" /> Customer location
+              </a>
+            )}
+
             {/* Live location link */}
             {followUp.liveLocation && (
               <a
@@ -217,24 +206,23 @@ export function FollowUpCard({ followUp, isSuperAdmin, onStatusChange, onEdit, o
               className="form-input resize-none mb-3"
             />
 
-            {/* Live location (required) */}
+            {/* Live location (auto-captured, optional) */}
             <div className="mb-4 text-sm">
-              <p className="font-medium text-gray-700 mb-1">Live location <span className="text-red-500">*</span></p>
               {locLoading ? (
-                <p className="flex items-center gap-1.5 text-gray-500"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Getting your location...</p>
+                <p className="flex items-center gap-1.5 text-gray-500"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Getting live location...</p>
               ) : liveLocation ? (
                 <div className="flex items-center justify-between gap-2">
                   <a href={liveLocation} target="_blank" rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-emerald-700 font-medium hover:underline">
-                    <MapPin className="w-3.5 h-3.5" /> Location captured — view on map
+                    <MapPin className="w-3.5 h-3.5" /> Live location captured
                   </a>
                   <button type="button" onClick={captureLocation} className="text-xs text-gray-500 hover:text-gray-700 underline">Refresh</button>
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-red-600 text-xs">{locError || "Location is required"}</span>
+                  <span className="text-gray-400 text-xs">Location not captured (optional)</span>
                   <button type="button" onClick={captureLocation}
-                    className="px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg">Retry</button>
+                    className="px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg">Capture</button>
                 </div>
               )}
             </div>
@@ -245,9 +233,9 @@ export function FollowUpCard({ followUp, isSuperAdmin, onStatusChange, onEdit, o
                 Cancel
               </button>
               <button
-                disabled={!liveLocation || locLoading}
+                disabled={locLoading}
                 onClick={() => {
-                  onStatusChange(followUp.id, FollowUpStatus.COMPLETED, completionNote, liveLocation);
+                  onStatusChange(followUp.id, FollowUpStatus.COMPLETED, completionNote, liveLocation || undefined);
                   setShowComplete(false);
                 }}
                 className="flex-1 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">

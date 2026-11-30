@@ -158,6 +158,7 @@ export async function POST(req: NextRequest) {
         managerPhone: rest.managerPhone || null,
         staffType:    rest.staffType    || null,
         gstNumber:    rest.gstNumber    || null,
+        locationLink: rest.locationLink || null,
         assignedToId: finalAssignedTo,
         status: LeadStatus.LEAD,
       },
