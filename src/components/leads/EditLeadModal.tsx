@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Role } from "@prisma/client";
 import { updateLeadSchema, type UpdateLeadInput } from "@/lib/validations";
 import { getLiveLocationLink } from "@/lib/location";
+import { VoiceMic, appendText } from "@/components/ui/VoiceMic";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { DuplicateConfirmDialog, type DuplicateMatch } from "./DuplicateConfirmDialog";
@@ -376,7 +377,10 @@ export function EditLeadModal({ lead, managers, currentUser, onClose, onUpdated 
 
             {/* Notes */}
             <div>
-              <label className="form-label">Notes</label>
+              <div className="flex items-center justify-between">
+                <label className="form-label">Notes</label>
+                <VoiceMic onText={(t) => setValue("notes", appendText(watch("notes"), t), { shouldDirty: true })} />
+              </div>
               <div className="relative">
                 <FileText className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
                 <textarea {...register("notes")} rows={3} className="form-input pl-10 resize-none" />

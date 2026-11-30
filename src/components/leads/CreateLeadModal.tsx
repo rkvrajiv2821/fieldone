@@ -13,6 +13,7 @@ import { Role } from "@prisma/client";
 import { createLeadSchema, type CreateLeadInput } from "@/lib/validations";
 import { cn, getMinDatetimeLocal, restrictToDigits } from "@/lib/utils";
 import { getLiveLocationLink } from "@/lib/location";
+import { VoiceMic, appendText } from "@/components/ui/VoiceMic";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { DuplicateConfirmDialog, type DuplicateMatch } from "./DuplicateConfirmDialog";
@@ -451,7 +452,10 @@ export function CreateLeadModal({ managers, currentUser, onClose, onCreated }: {
 
             {/* Notes */}
             <div>
-              <label className="form-label">Notes</label>
+              <div className="flex items-center justify-between">
+                <label className="form-label">Notes</label>
+                <VoiceMic onText={(t) => setValue("notes", appendText(watch("notes"), t), { shouldDirty: true })} />
+              </div>
               <div className="relative">
                 <FileText className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
                 <textarea {...register("notes")} rows={3} placeholder="Any additional notes..."
@@ -536,7 +540,10 @@ export function CreateLeadModal({ managers, currentUser, onClose, onCreated }: {
                   </div>
 
                   <div>
-                    <label className="form-label">Follow-up Notes</label>
+                    <div className="flex items-center justify-between">
+                      <label className="form-label">Follow-up Notes</label>
+                      <VoiceMic onText={(t) => setFuNotes((prev) => appendText(prev, t))} />
+                    </div>
                     <textarea value={fuNotes} onChange={(e) => setFuNotes(e.target.value)} rows={2}
                       placeholder="What needs to be discussed..."
                       className="form-input resize-none" />

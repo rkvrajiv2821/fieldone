@@ -1,5 +1,6 @@
 "use client";
 
+import { VoiceMic, appendText } from "@/components/ui/VoiceMic";
 import { getLiveLocationLink } from "@/lib/location";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -198,6 +199,10 @@ export function FollowUpCard({ followUp, isSuperAdmin, onStatusChange, onEdit, o
           <div style={{ position: "relative", zIndex: 1, background: "#fff", borderRadius: "1rem", boxShadow: "0 25px 60px rgba(0,0,0,0.3)", width: "100%", maxWidth: "24rem", padding: "1.5rem" }}>
             <h3 className="font-bold text-gray-900 mb-1">Mark as Completed</h3>
             <p className="text-sm text-gray-500 mb-4">Follow-up with <strong>{followUp.lead.name}</strong></p>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs font-medium text-gray-600">Completion note</span>
+              <VoiceMic onText={(t) => setCompletionNote((prev) => appendText(prev, t))} />
+            </div>
             <textarea
               value={completionNote}
               onChange={(e) => setCompletionNote(e.target.value)}

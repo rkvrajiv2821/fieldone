@@ -1,5 +1,6 @@
 "use client";
 
+import { VoiceMic, appendText } from "@/components/ui/VoiceMic";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useForm, type SubmitHandler } from "react-hook-form";
@@ -228,7 +229,10 @@ export function ScheduleFollowUpModal({ leads, currentUser, editData, onClose, o
 
             {/* Notes */}
             <div>
-              <label className="form-label">Notes</label>
+              <div className="flex items-center justify-between">
+                <label className="form-label">Notes</label>
+                <VoiceMic onText={(t) => setValue("notes", appendText(watch("notes"), t), { shouldDirty: true })} />
+              </div>
               <div className="relative">
                 <FileText className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
                 <textarea {...register("notes")} rows={3}
