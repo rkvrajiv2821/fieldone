@@ -29,16 +29,20 @@ const DATE_PRESETS = [
   { label: "Custom",        value: "custom" },
 ];
 
+// Local-date YYYY-MM-DD (toISOString is UTC and can be off by a day in India)
+const ymd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 function getPresetDates(preset: string): { start: string; end: string } {
   const now  = new Date();
-  const end  = now.toISOString().split("T")[0];
+  const end  = ymd(now);
   const from = new Date();
   if (preset === "7d")     from.setDate(now.getDate() - 7);
   else if (preset === "30d") from.setDate(now.getDate() - 30);
   else if (preset === "3m")  from.setMonth(now.getMonth() - 3);
   else if (preset === "6m")  from.setMonth(now.getMonth() - 6);
-  else if (preset === "1y")  from.setFullYear(now.getFullYear() - 1);
-  return { start: from.toISOString().split("T")[0], end };
+  else if (preset === "1y")  { from.setMonth(0, 1); } // this calendar year
+  return { start: ymd(from), end };
 }
 
 const fmtDT = (v: any) => (v ? new Date(v).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "");
@@ -106,6 +110,11 @@ export function ReportsClient({ currentUser, managers }: { currentUser: CurrentU
     setLoading(true);
     try {
       const { startDate, endDate } = getDateRange();
+      if (startDate && endDate && startDate > endDate) {
+        toast.error("Start date must be before end date");
+        setLoading(false);
+        return;
+      }
       const params = new URLSearchParams({
         type: reportType,
         ...(managerId  && { managerId }),
@@ -252,7 +261,7 @@ export function ReportsClient({ currentUser, managers }: { currentUser: CurrentU
       if (data?.charts?.monthlyData?.length) {
         const monthlySheet = [
           ["Month", "Total Customers", "Converted", "Conversion Rate %"],
-          ...data.charts.monthlyData.map((m: any) => [m.month, m.leads, m.converted, m.rate]),
+          ...data.charts.monthlyData.map((m: any) => [m.month, m.newCustomers, m.converted, m.rate]),
         ];
         utils.book_append_sheet(wb, utils.aoa_to_sheet(monthlySheet), "Monthly Data");
       }

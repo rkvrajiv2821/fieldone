@@ -21,15 +21,18 @@ export async function GET(req: NextRequest) {
       : undefined;
 
     // Date filter only used for time-based charts — NOT for totals
+    // Inclusive range: start of the first day through the END of the last day
     const dateFilter = {
-      ...(startDate && { gte: new Date(startDate) }),
-      ...(endDate   && { lte: new Date(endDate) }),
+      ...(startDate && { gte: new Date(`${startDate}T00:00:00.000`) }),
+      ...(endDate   && { lte: new Date(`${endDate}T23:59:59.999`) }),
     };
     const hasDateFilter = Object.keys(dateFilter).length > 0;
 
     // Base scope filters (NO date filter — always show totals)
-    const leadWhere:   any = { ...(scopeId && { assignedToId: scopeId }) };
-    const followWhere: any = { ...(scopeId && { assignedToId: scopeId }) };
+    // The selected date range applies to everything: customers by created date,
+    // follow-ups by scheduled date.
+    const leadWhere:   any = { ...(scopeId && { assignedToId: scopeId }), ...(hasDateFilter && { createdAt: dateFilter }) };
+    const followWhere: any = { ...(scopeId && { assignedToId: scopeId }), ...(hasDateFilter && { scheduledAt: dateFilter }) };
 
     // ── Summary report ──────────────────────────────────────────────────────
     if (reportType === "summary") {
@@ -53,7 +56,7 @@ export async function GET(req: NextRequest) {
           orderBy: { _count: { id: "desc" } },
         }),
         prisma.followUp.groupBy({ by: ["priority"], where: followWhere, _count: { id: true } }),
-        // Monthly chart — date filter applied HERE only
+        // Monthly chart — honours the selected range (default: last 12 months)
         prisma.$queryRawUnsafe<any[]>(`
           SELECT
             DATE_FORMAT(created_at, '%b %Y') as month,
@@ -62,11 +65,13 @@ export async function GET(req: NextRequest) {
             COUNT(*) as total_leads,
             SUM(CASE WHEN status = 'CLIENT' THEN 1 ELSE 0 END) as converted
           FROM leads
-          WHERE created_at >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
-          ${scopeId ? `AND assigned_to_id = '${scopeId}'` : ""}
+          WHERE ${hasDateFilter ? "1=1" : "created_at >= DATE_SUB(NOW(), INTERVAL 12 MONTH)"}
+          ${dateFilter.gte ? "AND created_at >= ?" : ""}
+          ${dateFilter.lte ? "AND created_at <= ?" : ""}
+          ${scopeId ? "AND assigned_to_id = ?" : ""}
           GROUP BY DATE_FORMAT(created_at, '%b %Y'), YEAR(created_at), MONTH(created_at)
           ORDER BY YEAR(created_at) ASC, MONTH(created_at) ASC
-        `),
+        `, ...[dateFilter.gte, dateFilter.lte, scopeId].filter(Boolean)),
       ]);
 
       const conversionRate = totalLeads > 0
@@ -108,7 +113,7 @@ export async function GET(req: NextRequest) {
     // ── Detailed report: one row per follow-up (activity log) ──────────────
     if (reportType === "detailed_followups") {
       const rows = await prisma.followUp.findMany({
-        where: { ...followWhere, ...(hasDateFilter && { scheduledAt: dateFilter }) },
+        where: followWhere,
         include: {
           lead:       { select: { name: true, company: true, phone: true, address: true, locationLink: true } },
           assignedTo: { select: { name: true } },
@@ -142,7 +147,7 @@ export async function GET(req: NextRequest) {
     // ── Detailed report: one row per customer with all details ─────────────
     if (reportType === "detailed_customers") {
       const rows = await prisma.lead.findMany({
-        where: { ...leadWhere, ...(hasDateFilter && { createdAt: dateFilter }) },
+        where: leadWhere,
         include: {
           assignedTo: { select: { name: true } },
           _count:     { select: { followUps: true } },
@@ -192,19 +197,15 @@ export async function GET(req: NextRequest) {
             total, converted,
             pending, completed, overdue,
           ] = await Promise.all([
-            prisma.lead.count({ where: { assignedToId: mgr.id } }),
-            prisma.lead.count({ where: { assignedToId: mgr.id, status: LeadStatus.CLIENT } }),
-            prisma.followUp.count({ where: { assignedToId: mgr.id, status: FollowUpStatus.PENDING } }),
-            prisma.followUp.count({ where: { assignedToId: mgr.id, status: FollowUpStatus.COMPLETED } }),
-            prisma.followUp.count({ where: { assignedToId: mgr.id, status: FollowUpStatus.OVERDUE } }),
+            prisma.lead.count({ where: { assignedToId: mgr.id, ...(hasDateFilter && { createdAt: dateFilter }) } }),
+            prisma.lead.count({ where: { assignedToId: mgr.id, status: LeadStatus.CLIENT, ...(hasDateFilter && { createdAt: dateFilter }) } }),
+            prisma.followUp.count({ where: { assignedToId: mgr.id, status: FollowUpStatus.PENDING, ...(hasDateFilter && { scheduledAt: dateFilter }) } }),
+            prisma.followUp.count({ where: { assignedToId: mgr.id, status: FollowUpStatus.COMPLETED, ...(hasDateFilter && { scheduledAt: dateFilter }) } }),
+            prisma.followUp.count({ where: { assignedToId: mgr.id, status: FollowUpStatus.OVERDUE, ...(hasDateFilter && { scheduledAt: dateFilter }) } }),
           ]);
 
           // New leads in selected period (for the chart / period comparison)
-          const newLeadsInPeriod = hasDateFilter
-            ? await prisma.lead.count({
-                where: { assignedToId: mgr.id, createdAt: dateFilter },
-              })
-            : total;
+          const newLeadsInPeriod = total;
 
           return {
             managerId:        mgr.id,
