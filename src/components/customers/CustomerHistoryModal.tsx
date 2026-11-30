@@ -142,7 +142,7 @@ export function CustomerHistoryModal({ leadId, onClose }: { leadId: string; onCl
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", padding: "1.25rem 1.5rem", borderBottom: "1px solid #f3f4f6", flexShrink: 0 }}>
           <div className="min-w-0">
             <h2 style={{ margin: 0, fontSize: "1.125rem", fontWeight: 700, color: "#111827" }}>
-              {loading ? "Loading..." : lead?.name || "Customer History"}
+              {loading ? "Loading..." : lead?.company || lead?.name || "Customer History"}
             </h2>
             {lead && (
               <div className="flex items-center gap-3 flex-wrap mt-1.5">
@@ -154,7 +154,7 @@ export function CustomerHistoryModal({ leadId, onClose }: { leadId: string; onCl
                 )}
                 {lead.company && (
                   <span className="flex items-center gap-1 text-xs text-gray-500">
-                    <Building2 className="w-3.5 h-3.5" />{lead.company}
+                    {lead.name}
                   </span>
                 )}
                 <a href={`tel:${lead.phone}`}

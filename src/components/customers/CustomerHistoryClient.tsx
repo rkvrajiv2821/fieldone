@@ -143,9 +143,8 @@ export function CustomerHistoryClient({ currentUser, managers }: {
             <table className="crm-table">
               <thead>
                 <tr>
-                  <th>Customer</th>
+                  <th>Company / Owner</th>
                   <th className="hide-mobile">Contact</th>
-                  <th className="hide-mobile">Company</th>
                   <th>Status</th>
                   <th className="hide-tablet">Follow-ups</th>
                   {isSuperAdmin && <th className="hide-mobile">Manager</th>}
@@ -159,10 +158,19 @@ export function CustomerHistoryClient({ currentUser, managers }: {
                     <td>
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white shrink-0">
-                          {c.name.slice(0, 2).toUpperCase()}
+                          {(c.company || c.name).slice(0, 2).toUpperCase()}
                         </div>
                         <div>
-                          <p className="font-semibold text-gray-900">{c.name}</p>
+                          {c.company ? (
+                            <>
+                              <p className="inline-flex items-center gap-1.5 font-bold text-blue-900 bg-yellow-100 px-2 py-0.5 rounded">
+                                <Building2 className="w-3.5 h-3.5 shrink-0" />{c.company}
+                              </p>
+                              <p className="text-xs text-gray-500 mt-1">{c.name}</p>
+                            </>
+                          ) : (
+                            <p className="font-semibold text-gray-900">{c.name}</p>
+                          )}
                           {c.email && (
                             <p className="text-xs text-gray-400 flex items-center gap-1">
                               <Mail className="w-3 h-3" />{c.email}
@@ -176,14 +184,6 @@ export function CustomerHistoryClient({ currentUser, managers }: {
                       <p className="flex items-center gap-1 text-gray-700 text-sm">
                         <Phone className="w-3.5 h-3.5 text-gray-400" />{c.phone}
                       </p>
-                    </td>
-
-                    <td className="hide-mobile">
-                      {c.company ? (
-                        <p className="flex items-center gap-1 text-gray-700">
-                          <Building2 className="w-3.5 h-3.5 text-gray-400" />{c.company}
-                        </p>
-                      ) : "—"}
                     </td>
 
                     <td>

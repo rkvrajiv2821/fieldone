@@ -207,9 +207,8 @@ export function LeadsClient({ currentUser, managers }: { currentUser: User; mana
             <table className="crm-table">
               <thead>
                 <tr>
-                  <th>Name</th>
+                  <th>Company / Owner</th>
                   <th>Contact</th>
-                  <th className="hide-mobile">Company</th>
                   <th className="hide-tablet">Address</th>
                   <th className="hide-tablet">Source</th>
                   <th>Status</th>
@@ -224,38 +223,32 @@ export function LeadsClient({ currentUser, managers }: { currentUser: User; mana
                   <tr key={lead.id}>
                     <td>
                       <div className="flex items-center gap-2">
-                        {/* Owner photo */}
-                        {lead.ownerPhoto ? (
-                          <Image src={lead.ownerPhoto} alt={lead.ownerName || lead.name}
+                        {/* Company logo (falls back to owner photo / initials) */}
+                        {lead.companyImage || lead.ownerPhoto ? (
+                          <Image src={(lead.companyImage || lead.ownerPhoto)!} alt={lead.company || lead.name}
                             width={32} height={32}
                             className="w-8 h-8 rounded-full object-cover shrink-0 ring-2 ring-white" />
                         ) : (
                           <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-xs font-bold text-blue-600 shrink-0">
-                            {lead.name.slice(0,2).toUpperCase()}
+                            {(lead.company || lead.name).slice(0,2).toUpperCase()}
                           </div>
                         )}
                         <div>
-                          <p className="font-semibold text-gray-900">{lead.name}</p>
-                          {lead.ownerName && <p className="text-xs text-gray-400">Owner: {lead.ownerName}</p>}
+                          {lead.company ? (
+                            <>
+                              <p className="inline-flex items-center gap-1.5 font-bold text-blue-900 bg-yellow-100 px-2 py-0.5 rounded">
+                                <Building2 className="w-3.5 h-3.5 shrink-0" /> {lead.company}
+                              </p>
+                              <p className="text-xs text-gray-500 mt-1">{lead.name}</p>
+                            </>
+                          ) : (
+                            <p className="font-semibold text-gray-900">{lead.name}</p>
+                          )}
                           {lead.email && !lead.ownerName && <p className="text-xs text-gray-400">{lead.email}</p>}
                         </div>
                       </div>
                     </td>
                     <td className="text-gray-700">{lead.phone}</td>
-                    <td className="hide-mobile">
-                      <div className="flex items-center gap-2">
-                        {lead.companyImage ? (
-                          <Image src={lead.companyImage} alt={lead.company || "Company"}
-                            width={28} height={28}
-                            className="w-7 h-7 rounded-lg object-cover shrink-0 border border-gray-100" />
-                        ) : (
-                          <div className="w-7 h-7 rounded-lg bg-gray-100 flex items-center justify-center shrink-0">
-                            <Building2 className="w-3.5 h-3.5 text-gray-400" />
-                          </div>
-                        )}
-                        <span className="text-gray-700 text-sm">{lead.company || "—"}</span>
-                      </div>
-                    </td>
                     <td className="hide-tablet">
                       {lead.address
                         ? <span className="text-xs text-gray-500 line-clamp-1">{lead.address}</span>
